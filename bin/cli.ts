@@ -1,7 +1,7 @@
 import { parseArgs } from 'util';
 import { Agent } from '../src/core/agent';
 import { loadInstructions } from '../src/core/prompt';
-import { createModelFromEnv } from '../src/providers/modelFactory';
+import { createModelFromEnv, getProviderEnv } from '../src/providers/modelFactory';
 import { readFile, writeFile, editFile, execCommand } from '../src/tools';
 import { createBranch, commit, pushBranch } from '../src/tools/git';
 import { createPullRequest, createIssueComment } from '../src/tools/github';
@@ -66,24 +66,31 @@ async function main() {
         mkdirSync(WORKSPACE_ROOT, { recursive: true });
     }
 
-    const provider = process.env.LLM_PROVIDER;
-    const modelName = process.env.LLM_MODEL;
-    const apiKey = process.env.LLM_API_KEY;
+    // プロバイダごとの環境変数を読む（LLM_PROVIDER で分岐）
+    let providerName: string | undefined;
+    let modelName: string | undefined;
+    let apiKey: string | undefined;
+    try {
+        const env = getProviderEnv();
+        providerName = env.providerName;
+        modelName = env.modelName;
+        apiKey = env.apiKey;
+    } catch {
+        providerName = process.env.LLM_PROVIDER;
+    }
 
     // GitHub Actions環境での実行かどうかを簡易判定（CI=trueなど）
     const isCI = process.env.CI === 'true';
 
     console.log('=== Nano Code Agent ===\n');
-    console.log(`Provider: ${provider || '(未設定)'}`);
+    console.log(`Provider: ${providerName || '(未設定)'}`);
     console.log(`Model: ${modelName || '(未設定)'}`);
-    
-    if (isCI) {
+
+    if (isCI && apiKey) {
         console.log(`API Key: ${maskSecret(apiKey)}`);
-        if (apiKey) {
-            console.log(`::add-mask::${apiKey}`);
-        }
+        console.log(`::add-mask::${apiKey}`);
     }
-    
+
     console.log(`Workspace: ${WORKSPACE_ROOT}`);
     if (isIssueDriven) {
         console.log('[モード] Issue駆動モード (CI)');
@@ -102,12 +109,16 @@ async function main() {
     }
     console.log(`Task: ${userPrompt.slice(0, 100)}${userPrompt.length > 100 ? '...' : ''}\n`);
 
-    if (!provider || !modelName || !apiKey) {
+    let model;
+    try {
+        model = createModelFromEnv({ useResponses: responsesMode });
+    } catch (error) {
         console.error('[ERROR] LLM設定が不足しています');
+        if (error instanceof Error) {
+            console.error(`原因: ${error.message}`);
+        }
         process.exit(1);
     }
-
-    const model = createModelFromEnv({ useResponses: responsesMode });
 
     // --- プロンプトの切り替え ---
     // Issue駆動（CI実行）とそれ以外（ローカル実行）で指示を分ける

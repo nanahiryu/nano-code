@@ -65,10 +65,10 @@ function mapMessages(messages: GenerateParams['messages']): OllamaMessage[] {
 }
 
 export function createOllama(config: ProviderConfig = {}): Provider {
-    const host = config.host ?? process.env.OLLAMA_HOST;
+    const host = config.host ?? process.env.OLLAMA_BASE_URL;
 
     if (!host) {
-        throw new Error('OLLAMA_HOST 環境変数が設定されていません');
+        throw new Error('OLLAMA_BASE_URL 環境変数が設定されていません');
     }
 
     const client = new Ollama({ host });
