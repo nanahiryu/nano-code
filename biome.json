@@ -1,0 +1,17 @@
+{
+    "$schema": "https://biomejs.dev/schemas/2.4.15/schema.json",
+    "formatter": {
+        "enabled": true,
+        "indentStyle": "space",
+        "indentWidth": 4
+    },
+    "javascript": {
+        "formatter": {
+            "quoteStyle": "single",
+            "trailingCommas": "es5"
+        }
+    },
+    "files": {
+        "includes": ["src/**", "bin/**", "chapters/**", "workspace/**"]
+    }
+}
